@@ -153,6 +153,7 @@
   }
 
   function renderLog() {
+    if (typeof renderTable3dCaption === "function") renderTable3dCaption();
     var log = document.getElementById("log");
     var messages = (currentBoard().messages || []).filter(function (m) {
       return !(m.meta && m.meta.talk); // samtalen med Tredje øje vises kun i sit eget panel

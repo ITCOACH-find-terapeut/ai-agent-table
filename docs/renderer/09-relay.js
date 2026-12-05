@@ -220,7 +220,9 @@
   function streamReplyInto(seat, history, systemPrompt, textEl, onDelta, images, hooks) {
     // Alt der forlader appen mod en model går gennem beskyttelsen (renderer/17-shield.js),
     // og main.js afviser selv, hvis noget alligevel slipper igennem (fail-closed).
-    return shieldGate(seat, history, systemPrompt).then(function (gate) {
+    var halted = hooks && hooks.halted;
+    return shieldGate(seat, history, systemPrompt, halted).then(function (gate) {
+      if (gate.cancelled || (halted && halted())) return { ok: false, cancelled: true }; // Stop, før noget er sendt
       if (!gate.ok) return { ok: false, errorKind: gate.errorKind, message: gate.message };
       var requestId = uid();
       var raw = "";
@@ -255,7 +257,7 @@
     });
   }
 
-  function chatSeatStreaming(seat, history, systemPrompt, images) {
+  function chatSeatStreaming(seat, history, systemPrompt, images, halted) {
     var log = document.getElementById("log");
     var emptyNote = log.querySelector(".log-empty");
     if (emptyNote) emptyNote.remove();
@@ -277,15 +279,20 @@
       if (wait) wait.stop();
       wait = null;
     };
+    var sent = false;
     return streamReplyInto(seat, history, systemPrompt, textEl, function () {
       stopWait();
       log.scrollTop = log.scrollHeight;
     }, images, {
+      halted: halted,
       onSend: function () {
+        sent = true;
+        noteSeatCallStart(seat.id); // 3D-bordet viser kun "tænker", mens et kald faktisk er i gang
         wait = startWaitLayer(seat, bubble, textEl);
         log.scrollTop = log.scrollHeight;
       },
     }).finally(function () {
+      if (sent) noteSeatCallEnd(seat.id);
       stopWait();
       if (bubble.parentNode) bubble.parentNode.removeChild(bubble);
     });
@@ -295,6 +302,7 @@
   // Kun fakta, aldrig beskedtekst. ctx = { taskId, runId }.
   function emitEvent(type, seatId, ctx, data, refMessageId) {
     ctx = ctx || {};
+    table3dEvent(type, seatId, data);
     try {
       window.rundbord
         .addEvent(store.activeBoardId, {
@@ -322,6 +330,7 @@
     ctx = ctx || {};
     var refId = ctx.refMessageId || null;
     if (res && res.usage) {
+      table3dEvent("call.completed", seat.id, { purpose: purpose }); // selve hændelsen logges af main.js sammen med forbruget
       return window.rundbord
         .recordUsage(store.activeBoardId, seat.id, res.usage, {
           purpose: purpose,

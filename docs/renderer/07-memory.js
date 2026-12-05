@@ -6,6 +6,7 @@
     return window.rundbord.setMemory(store.activeBoardId, items).then(function (s) {
       store = s;
       renderMemoryPanel();
+      renderPlaque(); // midten viser, hvor mange ting bordet husker
       return s;
     });
   }

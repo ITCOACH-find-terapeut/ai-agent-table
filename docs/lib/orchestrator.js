@@ -25,7 +25,8 @@
   // opts:
   //  seats           stolene i rækkefølge
   //  taskText        brugerens opgave
-  //  isStopped()     true når brugeren har trykket Stop
+  //  isStopped()     true når brugeren har trykket Stop, eller kørslen er afløst af en ny. Spørges efter hvert ventepunkt: derefter kaldes ingen
+//                  stol, og der stilles ingen spørgsmål. Et svar, der allerede var undervejs, gives stadig til onReply (det er betalt).
   //  retry           { max: 2, delaysMs: [2000, 6000], sleep }   (max 0 slår gentagelser fra)
   //  maxCostUsd      valgfri prisgrænse for kørslen (null = ingen)
   //  spentUsd()      hidtidigt forbrug i kørslen (kun kendt pris tæller)
@@ -45,7 +46,7 @@
   //    onProgress(idx, seat, {round, maxRounds})   før hver stol (runde 1 = første gennemløb, hver tilbagesendelse giver en ny)
   //    onSkip(seat, idx)                           stolen har ingen nøgle
   //    beforeCall({seat, idx, prevSeat, relayText}) → Promise  (tur + brugerbesked); kan give { stop: true, reason } for at stoppe, før stolen kaldes
-  //    call({seat, idx, attempt})                  → Promise<{ok, reply, message, errorKind}>
+  //    call({seat, idx, attempt})                  → Promise<{ok, reply, message, errorKind}>, eller {cancelled: true}, hvis intet blev sendt, fordi kørslen er stoppet
   //    onRetry({seat, idx, attempt, res, delayMs}) → Promise|void
   //    onFail({seat, idx, res, attempts})          → Promise|void
   //    onReply({seat, idx, res})                   → Promise|void
@@ -75,20 +76,28 @@
       });
     }
 
+    function stoppedNow() {
+      return Boolean(opts.isStopped && opts.isStopped());
+    }
+
     function callWithRetry(seat, idx) {
       var attempt = 0;
       function once() {
         attempt += 1;
         return Promise.resolve(hooks.call({ seat: seat, idx: idx, attempt: attempt })).then(function (res) {
+          if (res && res.cancelled) return { stopped: "user" };
           if (res && res.ok) return { res: res, attempts: attempt };
-          var canRetry = attempt <= retry.max && isRetryable(res && res.errorKind) && !(opts.isStopped && opts.isStopped());
+          var canRetry = attempt <= retry.max && isRetryable(res && res.errorKind) && !stoppedNow();
           if (!canRetry) return { res: res || { ok: false, message: "" }, attempts: attempt };
           var delayMs = retry.delaysMs[attempt - 1] != null ? retry.delaysMs[attempt - 1] : 0;
           return Promise.resolve(hooks.onRetry ? hooks.onRetry({ seat: seat, idx: idx, attempt: attempt, res: res, delayMs: delayMs }) : null)
             .then(function () {
               return retry.sleep(delayMs);
             })
-            .then(once);
+            .then(function () {
+              // Stop i ventetiden: der kaldes ikke igen. Det fejlede forsøg er allerede noteret i onRetry.
+              return stoppedNow() ? { stopped: "user" } : once();
+            });
         });
       }
       return once();
@@ -103,6 +112,7 @@
         var targetIdx = opts.pickTarget ? opts.pickTarget(seats, idx, info) : -1;
         var canRework = targetIdx >= 0 && reworks < maxReworks;
         var auto = Boolean(opts.autoRework) && Boolean(info) && info.verdict === "fail" && canRework;
+        if (stoppedNow()) return finish("stopped", idx + 1, "user");
         var ask = auto
           ? Promise.resolve({ action: "rework" })
           : hooks.decide ? hooks.decide({ seat: seat, idx: idx, info: info, targetIdx: targetIdx, canRework: canRework, reworks: reworks, maxReworks: maxReworks }) : Promise.resolve({ action: "stop" });
@@ -157,6 +167,7 @@
         .then(function (bc) {
           // beforeCall kan stoppe kørslen, før stolen kaldes (fx når brugeren siger nej ved kuverten).
           if (bc && bc.stop) return { stopped: bc.reason || "user" };
+          if (stoppedNow()) return { stopped: "user" };
           return callWithRetry(seat, idx);
         })
         .then(function (out) {
@@ -168,6 +179,8 @@
             });
           }
           return Promise.resolve(hooks.onReply ? hooks.onReply({ seat: seat, idx: idx, res: out.res }) : null).then(function () {
+            // Stop, mens svaret var undervejs: det er gemt, men giver hverken kontroldom, spørgsmål eller næste stol.
+            if (stoppedNow()) return finish("stopped", idx + 1, "user");
             if (seat.checks) return afterCheck(seat, idx, out.res, relayText);
             var gate = opts.shouldPause ? opts.shouldPause({ seat: seat, idx: idx, reply: out.res.reply, isLast: !opts.chooseNext && idx >= seats.length - 1 }) : null;
             if (!gate || !gate.pause || !hooks.pause) return advance(idx, out.res.reply, Boolean(rework));

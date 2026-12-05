@@ -310,6 +310,7 @@
     });
     document.getElementById("speakStopBtn").addEventListener("click", stopSpeech);
     document.getElementById("talkMicBtn").addEventListener("click", toggleThirdEyeMic);
+    document.getElementById("table3dRetryBtn").addEventListener("click", retryTable3d);
     document.getElementById("closeHandoffBtn").addEventListener("click", function () {
       document.getElementById("handoffPanel").hidden = true;
     });

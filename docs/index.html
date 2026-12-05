@@ -102,6 +102,16 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-
 .plaque .centre-spend{font-family:var(--font-mono);font-size:10px;margin:.15rem 0 0;color:var(--ink-muted);}
 .plaque .gh.connected::before{content:"● ";}
 .plaque .hint.gh-off{text-transform:none;letter-spacing:0;font-size:10px;}
+.plaque .centre-cards{display:flex;align-items:center;justify-content:center;gap:.35rem;margin:.3rem 0 0;}
+.plaque .centre-card{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-secondary);min-width:0;}
+.plaque .centre-card.state-shield,.plaque .centre-card.state-github{color:var(--accent);}
+.plaque .centre-arrow{font:inherit;font-size:15px;line-height:1;min-width:24px;min-height:24px;padding:0 .2rem;border:0;background:transparent;color:var(--ink-muted);border-radius:6px;cursor:pointer;}
+.plaque .centre-arrow:hover{color:var(--ink);}
+.plaque .centre-arrow:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+.plaque .centre-dots{font-size:7px;letter-spacing:.2em;color:var(--ink-muted);margin:.1rem 0 0;line-height:1;}
+.table-box[data-view="compact"] .plaque .centre-dots{display:none;}
+.table-box[data-view="list"] .plaque .centre-cards{display:inline-flex;margin:.2rem .8rem 0 0;}
+.table-box[data-view="list"] .plaque .centre-dots{display:none;}
 .plaque .centre-shield{font-family:var(--font-mono);font-size:10px;margin:.3rem 0 0;color:var(--accent);}
 .table-box[data-view="compact"] .plaque .centre-spend,.table-box[data-view="compact"] .plaque .centre-shield{display:none;}
 .table-box[data-view="compact"] .plaque .centre-status{font-size:10px;margin-top:.15rem;}
@@ -767,6 +777,8 @@ button.btn-danger{color:var(--danger);border-color:var(--danger);background:var(
 #welcomeExample{margin:0 0 .8rem;}
 #welcomeRows{margin:0 0 .8rem;}
 #welcomeExample .history-entry p{margin:.2rem 0 0;font-size:12.5px;line-height:1.5;}
+.check-reason-label{font-size:12px;margin:.5rem 0 0;color:var(--ink-secondary);}
+.check-options{margin:.2rem 0 .7rem;padding-left:1.2rem;font-size:13px;line-height:1.5;color:var(--ink-secondary);}
 .check-reason{font-size:14px;margin:.2rem 0 .6rem;padding:.5rem .7rem;background:color-mix(in srgb,var(--danger) 9%,transparent);border-radius:8px;}
 .msg-verdict{font-family:var(--font-mono);font-size:11.5px;margin:.5rem 0 0;padding:.35rem .6rem;border-radius:8px;}
 .msg-verdict.pass{background:var(--pass-bg);color:var(--accent-strong);}
@@ -871,6 +883,8 @@ body.drag-files .io-in .io-drop{display:block;}
 .table-box .table-top{z-index:0;}
 .table-box .plaque{z-index:2;}
 .table-box .seat{z-index:3;}
+/* Ikonlinjen og dens tips hører til stolen og må aldrig forsvinde bag en nabostol: stolen under musen eller med fokus ligger forrest */
+.table-box .seat:hover,.table-box .seat:focus-within{z-index:6;}
 .handoff-links{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible;}
 .handoff-edge{fill:none;stroke:var(--ink-muted);stroke-width:1.2;stroke-dasharray:3 4;opacity:.55;}
 .handoff-edge.ho-done{stroke:var(--accent-strong);stroke-width:1.8;stroke-dasharray:none;opacity:.85;}
@@ -966,6 +980,46 @@ body.drag-files .io-in .io-drop{display:block;}
 .seat-row .row-model{font-family:var(--font-mono);font-size:10px;color:var(--ink-muted);white-space:nowrap;}
 .seat-row .crown-badge{position:static;transform:none;display:inline-block;font-size:14px;margin-right:4px;}
 @media (prefers-reduced-motion:reduce){.seat-compact .cglyph.st-working,.seat-compact .cglyph.st-handing,.seat-compact .cglyph.st-receiving{animation:none;}}
+/* 3D (prøve): lærredet fylder bordfladen; stolenes skilte og midten er de samme HTML-elementer, lagt oven på scenen. */
+.table-box[data-view="3d"]{width:100%;aspect-ratio:4/3;margin:.5rem 0 1rem;border-radius:var(--radius-l);overflow:hidden;background:#07100f;border:1px solid var(--brass);}
+.table-box[data-view="3d"] .table-top{display:none;}
+.t3d-notice{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3);padding:var(--space-2) var(--space-3);border:1px solid var(--surface-line);border-left:4px solid var(--attn);border-radius:8px;background:var(--surface);}
+.t3d-notice[hidden]{display:none;}
+.t3d-notice p{margin:0;flex:1 1 14rem;min-width:0;font-size:var(--fs-xs);}
+.t3d-caption{position:absolute;left:6px;right:6px;bottom:6px;z-index:5;display:flex;align-items:center;gap:.5rem;padding:.3rem .5rem .3rem .6rem;background:var(--surface);border:1px solid var(--brass);border-left:4px solid var(--seat-color);border-radius:8px;color:var(--ink);}
+.t3d-caption.waiting{border-color:var(--attn);border-left-color:var(--attn);box-shadow:0 0 0 2px var(--attn-bg);}
+.t3d-caption-text{flex:1;min-width:0;margin:0;font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+.t3d-caption-btns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;flex:none;}
+.t3d-caption button{min-height:24px;padding:.15rem .5rem;font-family:var(--font-body);font-size:11px;font-weight:600;border-radius:6px;border:1px solid var(--surface-line);background:var(--surface);color:var(--ink);cursor:pointer;}
+.t3d-caption button.t3d-goto{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--accent-text);}
+.table-box[data-view="3d"] .handoff-chip.ho-seq{background:var(--surface);}
+/* scenen er mørk i begge temaer: fokusrammen er lys messing med en mørk kant, så den kan ses */
+.table-box[data-view="3d"] .coaster:focus-visible,.table-box[data-view="3d"] .handoff-chip:focus-visible,.table-box[data-view="3d"] .seat-3d-add .seat-empty:focus-visible{outline:3px solid #ffd27a;outline-offset:2px;box-shadow:0 0 0 6px rgba(0,0,0,.7);}
+.table3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;}
+.table-box[data-view="3d"] .plaque{width:clamp(150px,34%,230px);padding:.4rem .4rem .35rem;}
+.table-box[data-view="3d"] .plaque h1{font-size:14px;}
+.table-box[data-view="3d"] .plaque .gh,.table-box[data-view="3d"] .plaque .hint,.table-box[data-view="3d"] .plaque .centre-dots{display:none;}
+.table-box[data-view="3d"] .plaque .centre-status{font-size:10px;margin-top:.15rem;}
+.seat-3d{width:auto;left:50%;top:50%;}
+@container tablecol (max-width:520px){
+  .seat-3d .coaster{padding:.15rem .35rem .15rem .45rem;min-width:52px;max-width:88px;}
+  .seat-3d .coaster .role{font-size:10.5px;}
+  .seat-3d .coaster .status-word{font-size:8.5px;}
+  .table-box[data-view="3d"] .plaque{width:clamp(128px,34%,176px);padding:.25rem .25rem .2rem;}
+  .table-box[data-view="3d"] .plaque h1{font-size:12px;}
+  .table-box[data-view="3d"] .plaque .centre-status,.table-box[data-view="3d"] .plaque .centre-card{font-size:9px;}
+}
+.seat-3d .coaster{padding:.25rem .5rem .25rem .6rem;border-radius:8px;border-color:var(--brass);min-width:64px;max-width:118px;}
+.seat-3d .coaster::before{border-radius:8px 0 0 8px;opacity:1;}
+.seat-3d .coaster .role{font-size:12px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.seat-3d .coaster .status-word{font-size:9.5px;line-height:1.25;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.seat-3d.waiting-you .coaster{border-color:var(--attn);box-shadow:0 0 0 3px var(--attn-bg),0 0 14px 2px rgba(255,194,71,.55);}
+.seat-3d.waiting-you .coaster .status-word{color:var(--attn);}
+.seat-3d.stopped-3d .coaster .status-word{color:var(--ink-muted);animation:none;}
+.seat-3d .crown-badge{top:-14px;font-size:14px;}
+.table-box[data-view="3d"] .seat-3d-add{left:auto;right:8px;top:8px;width:auto;transform:none;}
+.table-box[data-view="3d"] .seat-3d-add .seat-empty{width:34px;height:34px;font-size:18px;background:var(--surface);}
+@media (prefers-reduced-motion:reduce){.seat-3d .coaster .status-word{animation:none;}}
 </style>
 </head>
 <body>
@@ -1481,7 +1535,14 @@ body.drag-files .io-in .io-drop{display:block;}
 
   <div class="panel check-panel" id="checkPanel" role="alertdialog" aria-labelledby="checkTitle" hidden>
     <h2 id="checkTitle"></h2>
+    <p class="note" id="checkExplain"></p>
+    <p class="check-reason-label" id="checkReasonLabel"></p>
     <p class="check-reason" id="checkReason"></p>
+    <ul class="check-options">
+      <li id="checkOptRework"></li>
+      <li id="checkOptContinue" data-i18n="checkOptContinue"></li>
+      <li id="checkOptStop" data-i18n="checkOptStop"></li>
+    </ul>
     <p class="note" id="checkLimitNote"></p>
     <p class="help-more"><a href="#" class="help-link" data-help="verify" data-i18n="helpReadMore"></a></p>
     <div class="row">
@@ -1701,6 +1762,10 @@ body.drag-files .io-in .io-drop{display:block;}
         <div class="table-top"></div>
         <div class="plaque" id="plaque"></div>
       </div>
+      <div class="t3d-notice" id="table3dNotice" hidden>
+        <p id="table3dNoticeText" role="status"></p>
+        <button type="button" class="btn" id="table3dRetryBtn" data-i18n="table3dRetry" hidden></button>
+      </div>
       <p class="full-note" id="fullNote" hidden data-i18n="fullNote"></p>
       <div class="io-band" id="ioBand" data-i18n-title="ioBandTitle">
         <button type="button" class="io-tile io-in" id="ioInTile"><span class="io-name" data-i18n="ioInLabel"></span><span class="io-count" id="ioInCount"></span><span class="io-note" id="ioInNote"></span><span class="io-drop" data-i18n="ioDropHint"></span></button>
@@ -1826,6 +1891,11 @@ body.drag-files .io-in .io-drop{display:block;}
         <label data-i18n="tableViewLabel"></label>
         <div class="view-switch" id="tableViewSwitch" role="group" data-i18n-aria-label="tableViewLabel"></div>
         <p class="note" data-i18n="settingsViewHint"></p>
+      </div>
+      <div class="field">
+        <label data-i18n="tempoLabel"></label>
+        <div class="view-switch" id="tempoSwitch" role="group" data-i18n-aria-label="tempoLabel"></div>
+        <p class="note" data-i18n="tempoHint"></p>
       </div>
       <div class="field">
         <label for="maxRunCostInput" data-i18n="maxRunCostLabel"></label>
@@ -2280,6 +2350,8 @@ body.drag-files .io-in .io-drop{display:block;}
 <script src="lib/guide.js"></script>
 <script src="lib/eyewatch.js"></script>
 <script src="lib/roles.js"></script>
+<script src="lib/sceneview.js"></script>
+<script src="lib/tempo.js"></script>
 <script src="web/demo.js"></script>
 <script src="web/rundbord-web.js"></script>
 <script src="renderer/01-catalog.js"></script>
@@ -2331,6 +2403,9 @@ body.drag-files .io-in .io-drop{display:block;}
 <script src="renderer/45-waitlayer.js"></script>
 <script src="renderer/46-overview.js"></script>
 <script src="renderer/47-eye.js"></script>
+<script src="renderer/51-scene3d.js"></script>
+<script src="renderer/52-table3d.js"></script>
+<script src="renderer/53-tempo.js"></script>
 <script src="renderer/20-init.js"></script>
 <script src="web/welcome.js"></script>
 <button type="button" class="eye-float" id="eyeFloat" data-state="calm" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path class="eye-lid" d="M2 12c2.6-4.4 6-6.6 10-6.6s7.4 2.2 10 6.6c-2.6 4.4-6 6.6-10 6.6S4.6 16.4 2 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle class="eye-iris" cx="12" cy="12" r="3.3" fill="currentColor"/></svg><span class="eye-dot" aria-hidden="true"></span></button>

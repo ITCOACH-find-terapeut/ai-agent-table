@@ -61,13 +61,18 @@
     btn.setAttribute("aria-expanded", "false");
   }
 
+  // Svaret, kontrol og pause handler om: kørslens eget seneste. Samtalens sidste besked kan være en anden (et sent svar fra en stoppet kørsel).
+  function runReplyId() {
+    return runView.replyId || lastMessageId();
+  }
+
   function togglePauseAnswer() {
     var box = document.getElementById("pauseAnswer");
     if (!box.hidden) {
       resetPauseAnswer();
       return;
     }
-    var id = lastMessageId();
+    var id = runReplyId();
     var msg = (currentBoard().messages || []).filter(function (m) {
       return m.id === id;
     })[0];
@@ -102,7 +107,7 @@
     updateRunUI(t("pauseWaiting", { seat: o.seat.name }));
     runView.pauseSeatId = o.seat.id;
     renderSeats();
-    emitEvent("run.paused", o.seat.id, runCtx, { reason: o.reason, questions: qs.length }, lastMessageId());
+    emitEvent("run.paused", o.seat.id, runCtx, { reason: o.reason, questions: qs.length }, runReplyId());
     return new Promise(function (resolve) {
       pendingPause = function (action) {
         pendingPause = null;
@@ -120,15 +125,15 @@
           }
         }
         answered.forEach(function (a) {
-          if (a.comment) emitEvent("pause.commented", o.seat.id, runCtx, {}, lastMessageId());
-          else emitEvent(a.skipped ? "question.skipped" : "question.answered", o.seat.id, runCtx, {}, lastMessageId());
+          if (a.comment) emitEvent("pause.commented", o.seat.id, runCtx, {}, runReplyId());
+          else emitEvent(a.skipped ? "question.skipped" : "question.answered", o.seat.id, runCtx, {}, runReplyId());
         });
         runView.pauseSeatId = null;
         resetPauseAnswer();
         document.getElementById("pausePanel").hidden = true;
         renderSeats();
         if (action === "stop") return resolve({ action: "stop" });
-        emitEvent("run.resumed", o.seat.id, runCtx, { answered: answered.filter(function (a) { return !a.skipped && !a.comment; }).length, skipped: answered.filter(function (a) { return a.skipped; }).length }, lastMessageId());
+        emitEvent("run.resumed", o.seat.id, runCtx, { answered: answered.filter(function (a) { return !a.skipped && !a.comment; }).length, skipped: answered.filter(function (a) { return a.skipped; }).length }, runReplyId());
         // Svar og bevidste udeladelser gemmes på stolens svar, så pilen og Næste skridt viser dem som afgjort, og de kommer med i beslutningsregistret,
         // som følger med til de næste stole. En kommentar (uden spørgsmål) går kun til næste stol.
         var reply = latestReplyOf(o.seat.id);
@@ -161,17 +166,26 @@
     document.getElementById("checkTitle").textContent = unproven
       ? t("checkUnprovenTitle", { seat: o.seat.name })
       : o.info ? t("checkFailedTitle", { seat: o.seat.name }) : t("checkUnclearTitle", { seat: o.seat.name });
+    document.getElementById("checkExplain").textContent = t("checkExplain", { seat: o.seat.name });
+    // Begrundelsen mærkes med, hvem der skriver den; appens egne forklaringer (uklar dom, manglende bevis) står uden mærke
+    var labelEl = document.getElementById("checkReasonLabel");
+    labelEl.hidden = !(o.info && !unproven);
+    labelEl.textContent = labelEl.hidden ? "" : t("checkReasonLabel", { seat: o.seat.name });
     document.getElementById("checkReason").textContent = unproven
       ? t(o.info.evidence && o.info.evidence.status === "none" ? "checkUnprovenNone" : "checkUnprovenMissing", { found: o.info.evidence ? o.info.evidence.found : 0, total: o.info.evidence ? o.info.evidence.total : 0 })
       : o.info && o.info.reason ? o.info.reason : o.info ? t("reworkNoReason") : t("checkUnclearBody");
     var reworkBtn = document.getElementById("checkReworkBtn");
     reworkBtn.hidden = !o.canRework;
     if (o.canRework) reworkBtn.textContent = t("checkReworkBtn", { seat: target.name });
-    document.getElementById("checkLimitNote").textContent = !o.canRework && target
-      ? t("checkLimitReached", { max: o.maxReworks })
-      : t("checkRoundsNote", { done: o.reworks, max: o.maxReworks });
+    var optRework = document.getElementById("checkOptRework");
+    optRework.hidden = !o.canRework;
+    optRework.textContent = o.canRework ? t("checkOptRework", { target: target.name, seat: o.seat.name }) : "";
+    var left = Math.max(0, o.maxReworks - o.reworks);
+    document.getElementById("checkLimitNote").textContent = o.canRework
+      ? (left === 1 ? t("checkRoundsNoteOne") : t("checkRoundsNote", { left: left }))
+      : target ? t("checkLimitReached", { max: o.maxReworks }) : t("checkNoTarget");
     document.getElementById("checkPanel").hidden = false;
-    updateRunUI(t("checkWaiting"));
+    updateRunUI(t("checkWaiting", { seat: o.seat.name }));
     runView.checkSeatId = o.seat.id;
     renderSeats();
     return new Promise(function (resolve) {
@@ -209,12 +223,19 @@
     var limit = typeof board.maxRunCostUsd === "number" && board.maxRunCostUsd > 0 ? board.maxRunCostUsd : null;
     var rounds = window.RundbordRounds.normalize(board.rounds);
     var hasChecker = seats.some(function (x) { return x.checks; });
+    // Kørslens eget id. runCtx og runView er fælles for appen og skiftes ud, når en ny kørsel starter. En stoppet kørsel, hvis kald stadig er
+    // undervejs, er så afløst: den må kun gemme sit eget svar og forbrug og må ikke røre den nyes skærm, tur eller tilstand.
+    var myRun = runCtx;
+    function replaced() {
+      return runCtx !== myRun;
+    }
+    function halted() {
+      return !runActive || replaced();
+    }
     return window.RundbordOrchestrator.runSequence({
       seats: seats,
       taskText: taskText,
-      isStopped: function () {
-        return !runActive;
-      },
+      isStopped: halted,
       retry: RUN_RETRY,
       maxCostUsd: limit,
       spentUsd: runSpentUsd,
@@ -264,8 +285,8 @@
           var type = !o.info ? "check.unclear" : o.info.verdict === "pass" ? "check.passed" : o.info.verdict === "unproven" ? "check.unproven" : "check.failed";
           var ev = o.info && o.info.evidence;
           // Kun tal og status i hændelsen, aldrig citaterne. Resultatet gemmes ved svaret, så samtalen kan vise "PASS uden bevis".
-          emitEvent(type, o.seat.id, runCtx, ev ? { hasReason: Boolean(o.info.reason), evidence: ev.status, quotes: ev.total, found: ev.found } : { hasReason: Boolean(o.info && o.info.reason) }, lastMessageId());
-          var msgId = lastMessageId();
+          emitEvent(type, o.seat.id, runCtx, ev ? { hasReason: Boolean(o.info.reason), evidence: ev.status, quotes: ev.total, found: ev.found } : { hasReason: Boolean(o.info && o.info.reason) }, runReplyId());
+          var msgId = runReplyId();
           if (ev && msgId) {
             return window.rundbord.setMessageMeta(store.activeBoardId, msgId, { evidence: { status: ev.status, total: ev.total, found: ev.found } }).then(function (s) {
               store = s;
@@ -274,17 +295,17 @@
           }
         },
         decide: function (o) {
-          emitEvent("route.proposed", o.seat.id, runCtx, { canRework: o.canRework, reworks: o.reworks, maxReworks: o.maxReworks, unclear: !o.info }, lastMessageId());
+          emitEvent("route.proposed", o.seat.id, runCtx, { canRework: o.canRework, reworks: o.reworks, maxReworks: o.maxReworks, unclear: !o.info }, runReplyId());
           return askCheckDecision(o, seats);
         },
         onDecision: function (o) {
           if (o.action === "rework") {
-            emitEvent("route.rework", o.seat.id, runCtx, { targetSeatId: seats[o.targetIdx].id, auto: Boolean(o.auto), round: o.round, maxRounds: o.maxRounds }, lastMessageId());
+            emitEvent("route.rework", o.seat.id, runCtx, { targetSeatId: seats[o.targetIdx].id, auto: Boolean(o.auto), round: o.round, maxRounds: o.maxRounds }, runReplyId());
             // Sendes tilbage uden dit valg, står det i aktivitetsstrømmen: hvem, hvilken runde og hvorfor.
             if (o.auto) systemNote(t("runAutoReworkNote", { checker: o.seat.name, target: seats[o.targetIdx].name, round: o.round + 1, max: o.maxRounds, reason: (o.info && o.info.reason) || t("reworkNoReason") }));
           }
-          else if (o.action === "continue") emitEvent("check.overridden", o.seat.id, runCtx, { via: "run" }, lastMessageId());
-          else emitEvent("route.stopped", o.seat.id, runCtx, {}, lastMessageId());
+          else if (o.action === "continue") emitEvent("check.overridden", o.seat.id, runCtx, { via: "run" }, runReplyId());
+          else emitEvent("route.stopped", o.seat.id, runCtx, {}, runReplyId());
         },
         reworkText: function (o) {
           return t("reworkRequest", {
@@ -362,8 +383,17 @@
             if (g.action === "stop") return { stop: true, reason: "envelope" };
             textForSeat = g.text;
             if (g.edited) msgMeta.envelopeEdited = true;
+            if (halted()) return { stop: true, reason: "user" };
             if (built && built.commit) built.commit();
-            return window.rundbord.setTurn(store.activeBoardId, seat.id, reason);
+            // Rolig tempo: pause, når den forrige stol har svaret, før den næste går i gang (se 53-tempo.js).
+            var from = o.prevSeat;
+            var wait = from && from.id !== seat.id && runView.repliedSeatId === from.id ? tempoBeforeSeat(from, seat) : Promise.resolve("go");
+            return wait.then(function (result) {
+              if (result !== "stop") return window.rundbord.setTurn(store.activeBoardId, seat.id, reason);
+              return systemNote(t("tempoStoppedNote", { from: from.name, to: seat.name })).then(function () {
+                return { stop: true, reason: "user" };
+              });
+            });
           })
             .then(function (s) {
               if (s && s.stop) return s;
@@ -378,9 +408,10 @@
             });
         },
         call: function (o) {
-          var history = seatHistory(o.seat.id, runCtx.taskId);
-          return Promise.all([buildSystemPrompt(o.seat, runCtx), buildInImages(o.seat, runCtx)]).then(function (r) {
-            return chatSeatStreaming(o.seat, history, r[0], r[1]);
+          var history = seatHistory(o.seat.id, myRun.taskId);
+          return Promise.all([buildSystemPrompt(o.seat, myRun), buildInImages(o.seat, myRun)]).then(function (r) {
+            if (halted()) return { ok: false, cancelled: true }; // Stop, mens kaldet blev gjort klar: intet sendes
+            return chatSeatStreaming(o.seat, history, r[0], r[1], halted);
           });
         },
         onRetry: function (o) {
@@ -390,26 +421,32 @@
           updateRunUI(t("runRetryStatus", { seat: o.seat.name, attempt: o.attempt, max: RUN_RETRY.max }));
         },
         onFail: function (o) {
+          recordCall(o.seat, o.res, "run", myRun);
+          if (replaced()) return null;
           runFailedIndexes.push(o.idx);
-          recordCall(o.seat, o.res, "run", runCtx);
           return systemNote(t("runSeatDidNotReplySkipping", { seat: o.seat.name, message: o.res.message }));
         },
         onReply: function (o) {
           var seat = o.seat;
           var reply = o.res.reply || t("emptyReplyFallback");
           o.res.reply = reply;
-          if (runView.dynamic) {
+          if (!replaced()) runView.repliedSeatId = seat.id;
+          if (!replaced() && runView.dynamic) {
             if (runView.visitedIds.indexOf(seat.id) < 0) runView.visitedIds.push(seat.id);
             runView.path.push(seat.id);
             var nb = parseNeedsSummary(reply);
             runView.lastNone[seat.id] = Boolean(nb && window.RundbordSeatRef.resolve(nb.role, []).intentionalNone);
           }
           return window.rundbord
-            .addMessage(store.activeBoardId, seat.id, reply, "assistant", { icons: iconsSnapshot(seat), taskId: runCtx.taskId, runId: runCtx.runId, handoff: window.RundbordHandoff.parse(reply) })
+            .addMessage(store.activeBoardId, seat.id, reply, "assistant", { icons: iconsSnapshot(seat), taskId: myRun.taskId, runId: myRun.runId, handoff: window.RundbordHandoff.parse(reply) })
             .then(function (s) {
               store = s;
               renderLog();
-              var ctx = { taskId: runCtx.taskId, runId: runCtx.runId, refMessageId: lastMessageId() };
+              var ctx = { taskId: myRun.taskId, runId: myRun.runId, refMessageId: lastMessageId() };
+              if (!replaced()) {
+                runView.replyId = ctx.refMessageId;
+                updateTable3d(); // taleboblen viser det nye svar med det samme
+              }
               noteReplyEvents(seat, reply, ctx, ctx.refMessageId);
               return recordCall(seat, o.res, "run", ctx)
                 .then(function () {
@@ -418,11 +455,21 @@
                 })
                 .then(function () {
                   return maybeAutoSaveOut(seat, reply, ctx);
+                })
+                .then(function () {
+                  // Svaret kommer midt i en ny kørsel: det siges, hvor det hører til.
+                  return replaced() ? systemNote(t("runLateReplyNote", { seat: seat.name }), { taskId: myRun.taskId, runId: myRun.runId }) : null;
                 });
             });
         },
         onEnd: function (r) {
+          if (replaced()) {
+            // En afløst kørsel noterer kun, at den er stoppet.
+            emitEvent("run.stopped", null, myRun, { done: r.done, total: seats.length, reason: r.reason || "user" });
+            return null;
+          }
           runActive = false;
+          runView.stopped = r.outcome !== "finished";
           runView.checkSeatId = null;
           runView.index = r.done;
           runView.finished = r.outcome === "finished";
@@ -675,13 +722,17 @@
 
   function stopRun() {
     runActive = false;
+    runView.stopped = true;
     runView.checkSeatId = null;
+    runView.handoff = null;
+    tempoPause.cancel();
     renderSeats();
     runView.pauseSeatId = null;
     if (pendingDecision) pendingDecision("stop");
     if (pendingPause) pendingPause("stop");
     if (pendingEnvelope) pendingEnvelope("stop");
     if (pendingRoute) pendingRoute({ stop: true });
+    cancelHaltedShieldReview();
   }
 
   // --- Kronen (hvem har turen) ---

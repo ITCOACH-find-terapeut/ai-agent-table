@@ -5,8 +5,9 @@
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.RundbordViewState = factory();
 })(typeof window !== "undefined" ? window : this, function () {
-  var MODES = ["round", "compact", "list"];
-  var PREFS = ["auto", "round", "compact", "list"];
+  // "3d" er en prøvevisning, som kun vælges af brugeren; automatikken vælger den aldrig.
+  var MODES = ["round", "compact", "list", "3d"];
+  var PREFS = ["auto", "round", "compact", "list", "3d"];
   // Bredden på bordets kolonne (px), hvor automatisk visning skifter. HYST holder en visning fast, til bredden er
   // HYST px forbi grænsen, så bordet ikke flimrer, når bredden ligger lige på den.
   var ROUND_MIN = 480;
@@ -17,7 +18,7 @@
     return PREFS.indexOf(v) >= 0 ? v : "auto";
   }
 
-  // pref: auto|round|compact|list (en låst visning gælder altid). prev: den visning, automatikken sidst valgte.
+  // pref: auto|round|compact|list|3d (en låst visning gælder altid; kan 3D ikke tegnes, vælger appen en 2D-visning, se renderer/52-table3d.js). prev: den visning, automatikken sidst valgte.
   function tableMode(width, pref, prev) {
     pref = normalizePref(pref);
     if (MODES.indexOf(pref) >= 0) return pref;
@@ -31,6 +32,13 @@
 
   function nameOf(list, i) {
     return list[i] ? list[i].name : "";
+  }
+
+  function nameById(list, id) {
+    var hit = list.filter(function (s) {
+      return s.id === id;
+    })[0];
+    return hit ? hit.name : "";
   }
 
   // seat: { id, name }. ctx:
@@ -62,12 +70,12 @@
     var h = ctx.handoff;
     if (h && h.fromId === seat.id) {
       out.key = "handing";
-      out.activity = { kind: "handing", to: nextName };
+      out.activity = { kind: "handing", to: nameById(order, h.toId) || nextName };
       return out;
     }
     if (h && h.toId === seat.id) {
       out.key = "receiving";
-      out.activity = { kind: "receiving", from: prevName };
+      out.activity = { kind: "receiving", from: nameById(order, h.fromId) || prevName };
       return out;
     }
     if ((ctx.failedIds || []).indexOf(seat.id) >= 0) {
@@ -201,7 +209,7 @@
   // Kun fakta, appen har: kørslens tilstand, forbrug, prisgrænse, GitHub-adresse, Beskyttelse og filerne i IN/OUT.
   //   board: { projectName, githubUrl, seatCount }
   //   ctx:   { runActive, runFinished, pendingCheck, runIndex, runTotal, runSeatName, spentUsd (eller null), limitUsd (eller null),
-  //            shield, inCount, outCount, readerCount }
+  //            shield, memoryCount, inCount, outCount, readerCount }
   function repoFromUrl(url) {
     var u = String(url || "").trim().replace(/^https?:\/\//, "").replace(/\.git$/, "").replace(/\/+$/, "");
     return u.replace(/^github\.com\//, "");
@@ -216,6 +224,7 @@
       state: { key: "ready", current: null, total: null, seat: "" },
       spend: null,
       shield: c.shield === true,
+      cards: [],
     };
     if (!b.seatCount) out.state.key = "empty";
     else if (c.pendingCheck) out.state = { key: c.pendingKind === "pause" ? "pause-you" : "pause", current: null, total: c.runTotal || null, seat: c.runSeatName || "" };
@@ -223,6 +232,11 @@
     else if (c.runActive) out.state = { key: "running", current: (c.runIndex || 0) + 1, total: c.runTotal || null, seat: c.runSeatName || "" };
     else if (c.runFinished) out.state.key = "finished";
     if (typeof c.spentUsd === "number") out.spend = { usd: c.spentUsd, limitUsd: typeof c.limitUsd === "number" && c.limitUsd > 0 ? c.limitUsd : null };
+    // Korte kort under statuslinjen, som brugeren selv bladrer i (aldrig af sig selv). Hukommelsen er altid med; resten kun når det har noget at sige.
+    out.cards.push({ key: "memory", count: Math.max(0, Math.floor(Number(c.memoryCount) || 0)) });
+    if (out.spend) out.cards.push({ key: "spend", usd: out.spend.usd, limitUsd: out.spend.limitUsd });
+    if (out.shield) out.cards.push({ key: "shield" });
+    if (out.github.connected) out.cards.push({ key: "github", repo: out.github.repo });
     return out;
   }
 

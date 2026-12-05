@@ -1,10 +1,10 @@
 // 21-tableview.js
-// Bordets visning: rundt, kompakt eller liste. Valget gemmes pr. computer (localStorage). I automatisk visning vælges
+// Bordets visning: rundt, kompakt, liste eller 3D (prøve, se 52-table3d.js). Valget gemmes pr. computer (localStorage). I automatisk visning vælges
 // ud fra bordkolonnens faktiske bredde (lib/viewstate.js), med hysterese, så bordet ikke skifter uventet.
 
   // Visningen gemmes pr. bord (board.view). Bordet uden eget valg bruger det, der før lå i denne computers localStorage.
   var TABLE_VIEW_KEY = "rundbord.tableView";
-  var tableViewState = { pref: "auto", mode: "round", auto: null, boardId: null };
+  var tableViewState = { pref: "auto", mode: "round", auto: null, boardId: null, blocked: null };
 
   function legacyTableViewPref() {
     try {
@@ -38,21 +38,30 @@
       tableViewState.auto = null;
     }
     tableViewState.pref = boardTableViewPref();
-    var m = window.RundbordViewState.tableMode(col ? col.clientWidth : 0, tableViewState.pref, tableViewState.auto);
+    var width = col ? col.clientWidth : 0;
+    var m = window.RundbordViewState.tableMode(width, tableViewState.pref, tableViewState.auto);
     if (tableViewState.pref === "auto") tableViewState.auto = m;
+    // Kan 3D ikke tegnes (for mange stole, ingen grafik, henter stadig), vises den automatiske 2D-visning; valget består.
+    tableViewState.blocked = m === "3d" ? table3dBlocker() : null;
+    if (tableViewState.blocked) {
+      m = window.RundbordViewState.tableMode(width, "auto", tableViewState.auto);
+      tableViewState.auto = m;
+    }
     var changed = m !== tableViewState.mode;
     tableViewState.mode = m;
     return changed;
   }
 
   function renderTableViewSwitch() {
+    renderTempoSwitch(); // standardtempoet følger den visning, der tegnes
+    renderTable3dNotice();
     var wrap = document.getElementById("tableViewSwitch");
     if (!wrap) return;
-    var opts = ["auto", "round", "compact", "list"];
-    var labels = { auto: t("tableViewAuto"), round: t("tableViewRound"), compact: t("tableViewCompact"), list: t("tableViewList") };
+    var opts = ["auto", "round", "compact", "list"].concat(table3dOffered() ? ["3d"] : []);
+    var labels = { auto: t("tableViewAuto"), round: t("tableViewRound"), compact: t("tableViewCompact"), list: t("tableViewList"), "3d": t("tableView3d") };
     var col = document.querySelector(".table-col");
     var tight = tableViewState.pref === "round" && col && col.clientWidth < window.RundbordViewState.ROUND_MIN - window.RundbordViewState.HYST;
-    var current = tableViewState.pref === "auto" ? t("tableViewAutoNow", { mode: labels[tableViewState.mode].toLowerCase() }) : tight ? t("tableViewTight") : "";
+    var current = tableViewState.blocked ? table3dBlockedText(tableViewState.blocked, labels[tableViewState.mode]) : tableViewState.pref === "auto" ? t("tableViewAutoNow", { mode: labels[tableViewState.mode].toLowerCase() }) : tight ? t("tableViewTight") : "";
     wrap.innerHTML =
       '<span class="vs-auto">' + escapeHtml(current) + "</span>" +
       '<span class="vs-seg">' +

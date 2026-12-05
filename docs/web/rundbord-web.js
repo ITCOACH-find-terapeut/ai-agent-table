@@ -8,6 +8,8 @@
   // Indspillet demo (?demo=1): eget lager, så den aldrig rører en bruger egne borde, og ingen kald forlader siden.
   var DEMO = params.get("demo") === "1";
   var KEY = DEMO ? "rundbordet-web-demo" : "rundbordet-web-store";
+  // 3D-bordet findes i den indspillede demo på nettet (ikke i demoen inde i appen og ikke i prøvebordet).
+  var DEMO_3D = DEMO && params.get("embedded") !== "1";
   var MAX_MESSAGES = 300;
   var MAX_EVENTS = 2000;
   var MAX_CALLS = 500;
@@ -60,6 +62,7 @@
       });
       if (!b.turn || typeof b.turn !== "object") b.turn = { seatId: null, reason: "", at: null };
       if (b.handoffMode !== "structured") b.handoffMode = "full";
+      if (DEMO_3D && !b.view) b.view = "3d"; // demoen åbner i 3D; kan browseren ikke, vises 2D, og et eget valg huskes
       if (!b.shield || typeof b.shield !== "object") b.shield = {};
       b.shield.enabled = b.shield.enabled === true;
       b.shield.terms = window.RundbordShield.normalizeTerms(b.shield.terms);
@@ -373,7 +376,8 @@
         if (typeof patch.ownTakeFirst === "boolean") b.ownTakeFirst = patch.ownTakeFirst;
         if (typeof patch.envelopePreview === "boolean") b.envelopePreview = patch.envelopePreview;
         if (patch.edges && typeof patch.edges === "object") b.edges = window.RundbordEdges.normalize(patch.edges, b.seats.map(function (s) { return s.id; }));
-        if (["auto", "round", "compact", "list"].indexOf(patch.view) >= 0) b.view = patch.view;
+        if (["auto", "round", "compact", "list"].concat(DEMO_3D ? ["3d"] : []).indexOf(patch.view) >= 0) b.view = patch.view;
+        if (patch.tempo === "normal" || patch.tempo === "calm") b.tempo = patch.tempo;
         if (typeof patch.strategyId === "string") {
           var known = window.RundbordStrategy.starters("da").some(function (x) { return x.id === patch.strategyId; }) || (load().strategies || []).some(function (x) { return x.id === patch.strategyId; });
           b.strategyId = known ? patch.strategyId : "";
@@ -779,6 +783,7 @@
   };
   applyTheme(load().theme);
   applyLang(load().locale);
+  api.no3d = !DEMO_3D; // 3D-bordet (prøve): i webudgaven kun i den indspillede demo
   window.rundbord = api;
   window.RUNDBORD_WEB = true;
 })();

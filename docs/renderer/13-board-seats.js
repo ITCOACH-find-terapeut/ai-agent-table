@@ -28,7 +28,67 @@
       spentUsd: summary.pricedCalls > 0 ? summary.cost : null,
       limitUsd: typeof board.maxRunCostUsd === "number" ? board.maxRunCostUsd : null,
       shield: shieldOn(),
+      memoryCount: window.RundbordMemory.normalize(board.memory).length,
     };
+  }
+
+  // Midtens kort: brugeren bladrer selv med ‹ ›. Valget huskes som nøgle, så det består, når kort kommer og går.
+  var centreCardKey = "memory";
+  var centreWasRunning = false;
+  var centreUserPicked = false; // brugeren har selv bladret siden kørslen startede
+
+  function centreCardText(card) {
+    if (card.key === "memory") return card.count === 0 ? t("centreMemory0") : card.count === 1 ? t("centreMemory1") : t("centreMemoryN", { count: card.count });
+    if (card.key === "spend") return card.limitUsd != null ? t("centreSpendLimit", { usd: formatUsd(card.usd), limit: formatUsd(card.limitUsd) }) : t("centreSpend", { usd: formatUsd(card.usd) });
+    if (card.key === "shield") return t("centreShield");
+    return t("centreGithubOn", { repo: card.repo });
+  }
+
+  function renderCentreCards(main, v) {
+    var cards = v.cards;
+    // Under en kørsel vises forbruget (så udgiften ikke står skjult bag et kort), indtil brugeren selv bladrer.
+    if (runActive && !centreWasRunning) centreUserPicked = false;
+    centreWasRunning = runActive;
+    if (runActive && !centreUserPicked) {
+      for (var k = 0; k < cards.length; k++) if (cards[k].key === "spend") centreCardKey = "spend";
+    }
+    var idx = 0;
+    for (var i = 0; i < cards.length; i++) if (cards[i].key === centreCardKey) idx = i;
+    centreCardKey = cards[idx].key;
+    var row = document.createElement("div");
+    row.className = "centre-cards";
+    function arrow(label, glyph, step) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "centre-arrow";
+      b.setAttribute("aria-label", label);
+      b.textContent = glyph;
+      b.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        centreUserPicked = true;
+        centreCardKey = cards[(idx + step + cards.length) % cards.length].key;
+        renderPlaque();
+        var again = document.querySelector("#plaque .centre-arrow[data-step='" + step + "']");
+        if (again) again.focus();
+      });
+      b.setAttribute("data-step", String(step));
+      return b;
+    }
+    var text = document.createElement("span");
+    text.className = "centre-card state-" + cards[idx].key;
+    text.setAttribute("aria-live", "polite");
+    text.textContent = centreCardText(cards[idx]);
+    if (cards.length > 1) row.appendChild(arrow(t("centrePrevCard"), "‹", -1));
+    row.appendChild(text);
+    if (cards.length > 1) row.appendChild(arrow(t("centreNextCard"), "›", 1));
+    main.appendChild(row);
+    if (cards.length > 1) {
+      var dots = document.createElement("div");
+      dots.className = "centre-dots";
+      dots.setAttribute("aria-hidden", "true");
+      dots.textContent = cards.map(function (c, j) { return j === idx ? "●" : "○"; }).join(" ");
+      main.appendChild(dots);
+    }
   }
 
   function centreStateText(state) {
@@ -55,29 +115,7 @@
     status.className = "centre-status state-" + v.state.key;
     status.textContent = centreStateText(v.state);
     main.appendChild(status);
-    if (v.spend) {
-      var spend = document.createElement("p");
-      spend.className = "centre-spend";
-      spend.textContent = v.spend.limitUsd != null
-        ? t("centreSpendLimit", { usd: formatUsd(v.spend.usd), limit: formatUsd(v.spend.limitUsd) })
-        : t("centreSpend", { usd: formatUsd(v.spend.usd) });
-      main.appendChild(spend);
-    }
-    var gh = document.createElement("p");
-    if (v.github.connected) {
-      gh.className = "gh connected";
-      gh.textContent = t("centreGithubOn", { repo: v.github.repo });
-    } else {
-      gh.className = "hint gh-off";
-      gh.textContent = t("centreGithubOff") + " · " + t("clickToSetGithubRepo");
-    }
-    main.appendChild(gh);
-    if (v.shield) {
-      var sh = document.createElement("p");
-      sh.className = "centre-shield";
-      sh.textContent = t("centreShield");
-      main.appendChild(sh);
-    }
+    renderCentreCards(main, v);
     plaque.appendChild(main);
     plaque.onclick = openBoardPanel;
     // Står musen eller fokus på en stol, ligger forhåndsvisningen oven på den (opdaterede) plaket.
@@ -236,8 +274,11 @@
     return {
       boardId: boardId, order: [], index: -1, finished: false, checkSeatId: null, pauseSeatId: null, budgetStopped: false, handoff: null,
       // dynamisk valg af næste ("foreslået"): se renderer/23-routing.js
+      repliedSeatId: null, // stolen, der senest har svaret i kørslen (tempopausen kommer kun efter et svar)
+      replyId: null, // kørslens eget seneste svar (kontrol og pause peger på det)
       dynamic: false, currentId: null, visitedIds: [], path: [], handedTo: {}, nextId: null, routePendingId: null, lastNone: {}, steps: 0,
       routeStats: { accepted: 0, overridden: 0, auto: 0, ended: false },
+      stopped: false, // kørslen blev stoppet (af dig, en kontrol eller prisgrænsen); bruges af 3D-bordet
     };
   }
   var runView = newRunView(null);
@@ -410,7 +451,13 @@
     renderPlaque(); // projektets centrum følger kørslens tilstand
     if (typeof renderEye === "function") renderEye();
     var box = document.getElementById("tableBox");
+    // 3D afhænger også af antallet af stole og af, hvilket bord der vises, så valget regnes efter ved hver tegning.
+    if (tableViewMode() === "3d" || boardTableViewPref() === "3d") {
+      var wasBlocked = tableViewState.blocked;
+      if (refreshTableMode() || wasBlocked !== tableViewState.blocked) renderTableViewSwitch();
+    }
     var mode = tableViewMode();
+    var keepFocus = mode === "3d" ? table3dFocusKey() : null; // 3D: tastaturets plads bevares, når bordet tegnes igen
     box.setAttribute("data-view", mode);
     var existing = box.querySelectorAll(".seat");
     existing.forEach(function (el) {
@@ -434,8 +481,8 @@
       posById[seat.id] = pos;
       var el = document.createElement("div");
       el.setAttribute("data-seat-id", seat.id);
-      el.className = "seat" + (mode === "compact" ? " seat-compact" : mode === "list" ? " seat-row" : "");
-      if (mode !== "list") {
+      el.className = "seat" + (mode === "compact" ? " seat-compact" : mode === "list" ? " seat-row" : mode === "3d" ? " seat-3d" : "");
+      if (mode !== "list" && mode !== "3d") {
         el.style.left = pos.x + "%";
         el.style.top = pos.y + "%";
       }
@@ -467,6 +514,15 @@
           '<p class="status-word st-' + statusKey + '">' + escapeHtml(statusWord) + "</p>" +
           (activity ? '<p class="seat-activity">' + escapeHtml(activity) + "</p>" : "") + "</span>" +
           '<span class="row-model">' + escapeHtml(seat.model || seat.provider || "") + "</span></div>" +
+          iconRowHtml(seat);
+      } else if (mode === "3d") {
+        // Navneskiltet over scenen: de samme ord, klik og symboler som i 2D. Placeringen sættes af 52-table3d.js.
+        el.innerHTML =
+          crown +
+          '<div class="coaster' + stateClass + '" style="--seat-color:' + seatColorVar(seat.color) + '" aria-label="' + aria + '">' +
+          keyDotHtml +
+          '<p class="role">' + escapeHtml(seat.name) + "</p>" +
+          '<p class="status-word st-' + statusKey + '">' + escapeHtml(statusWord) + "</p></div>" +
           iconRowHtml(seat);
       } else {
         el.innerHTML =
@@ -507,8 +563,8 @@
     if (!full) {
       var epos = slotPosition(seats.length);
       var wrap = document.createElement("div");
-      wrap.className = "seat";
-      if (mode !== "list") {
+      wrap.className = "seat" + (mode === "3d" ? " seat-3d-add" : "");
+      if (mode !== "list" && mode !== "3d") {
         wrap.style.left = epos.x + "%";
         wrap.style.top = epos.y + "%";
       }
@@ -524,14 +580,14 @@
       box.appendChild(wrap);
     }
 
-    // Overdragelserne: forbindelser mellem stolene (rundt/kompakt) eller led mellem rækkerne (liste)
+    // Overdragelserne: forbindelser mellem stolene (rundt/kompakt) eller led mellem rækkerne (liste). I 3D lægger 52-table3d.js pilemærkerne på bordet.
     if (mode === "list") {
       var rows = box.querySelectorAll(".seat-row");
       Array.prototype.forEach.call(rows, function (row, i) {
         if (i < seats.length - 1) row.insertAdjacentHTML("afterend", handoffLinkRowHtml(seats[i], seats[i + 1]));
       });
       bindHandoffRows(box);
-    } else if (seats.length > 1) {
+    } else if (mode !== "3d" && seats.length > 1) {
       var order = (runView.boardId === store.activeBoardId && (runActive || runView.finished) && runView.order.length ? runView.order : seats).filter(function (s) {
         return posById[s.id];
       });
@@ -543,6 +599,8 @@
     var under = box.querySelector(".seat:hover, .seat:focus-within");
     previewSeatId = under ? under.getAttribute("data-seat-id") : null;
     applyPlaquePreview();
+    syncTable3d(mode);
+    restoreTable3dFocus(keepFocus);
     if (typeof renderOpenNeedsPanel === "function") renderOpenNeedsPanel();
   }
 

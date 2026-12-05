@@ -129,7 +129,7 @@ mark.hit{background:var(--mark);border-radius:3px;}
 <body data-lang="da" data-other="manual.en.html" data-nohits="Ingen kapitler matcher.">
 <div class="shell">
 <aside class="sidebar" id="sidebar">
-  <div class="brand"><span class="brand-mark">◯</span><div><div class="brand-name">Rundbordet</div><div class="brand-sub">Version 0.46.0 · rev dev</div></div></div>
+  <div class="brand"><span class="brand-mark">◯</span><div><div class="brand-name">Rundbordet</div><div class="brand-sub">Version 0.46.0 · rev 51c8d57</div></div></div>
   <input type="search" id="search" placeholder="Søg i manualen …" aria-label="Søg i manualen …">
   <nav aria-label="Indhold"><ol class="toc" id="toc">
 <li><a href="#getting-started" data-ch="getting-started"><span class="toc-n">01</span>Kom i gang på fem minutter</a></li>
@@ -650,7 +650,7 @@ mark.hit{background:var(--mark);border-radius:3px;}
 <aside class="callout tip"><span class="callout-label">Tip</span><div><p>Brug en anden model til kontrollen end til arbejdet. En model er sjældent den bedste dommer over sit eget svar.</p>
 </div></aside>
 <h3 id="verify-naar-kontrollen-ikke-bestaar"><a class="anchor" href="#verify-naar-kontrollen-ikke-bestaar" aria-hidden="true">#</a>Når kontrollen ikke består</h3>
-<p>Kørslen holder pause, og du får tre valg:</p>
+<p>Kørslen holder pause, og kortet siger, hvem der godkendte ikke arbejdet, hvad stolen skrev, og hvad hver knap gør. Du får tre valg:</p>
 <table>
 <thead>
 <tr>
@@ -796,7 +796,7 @@ mark.hit{background:var(--mark);border-radius:3px;}
 </thead>
 <tbody><tr>
 <td><strong>Kræver din beslutning</strong></td>
-<td>Ingen model eller regel kan afgøre det for dig. Det, der blokerer en kørsel, står øverst med mærket <em>Blokerer kørslen</em></td>
+<td>Det her kan bordet ikke afgøre for dig. Det, der holder en kørsel på pause, står øverst med mærket <em>Blokerer kørslen</em></td>
 </tr>
 <tr>
 <td><strong>Kan justeres</strong></td>
@@ -1880,7 +1880,7 @@ sudo cp /opt/rundbordet/share/rundbordet.desktop /usr/share/applications/
 <section class="chapter" id="about" data-title="Om Rundbordet">
 <header class="chapter-head"><span class="chapter-n">26</span><h2>Om Rundbordet</h2><p class="chapter-summary">Version, privatliv og ændringer.</p></header>
 <h3 id="about-version"><a class="anchor" href="#about-version" aria-hidden="true">#</a>Version</h3>
-<p>Denne manual hører til <strong>Rundbordet 0.46.0</strong> (revision <code>dev</code>). Versionen står også nederst under ⚙ → <em>Hele programmet</em> og i <em>Om Rundbordet</em>.</p>
+<p>Denne manual hører til <strong>Rundbordet 0.46.0</strong> (revision <code>51c8d57</code>). Versionen står også nederst under ⚙ → <em>Hele programmet</em> og i <em>Om Rundbordet</em>.</p>
 <p>Versionsnumre følger formen <strong>HOVED.MINDRE.RETTELSE</strong>: en ny <em>rettelse</em> fikser fejl, en ny <em>mindre</em> version tilføjer funktioner, og en ny <em>hovedversion</em> kan ændre, hvordan appen bruges. <em>Revisionen</em> peger på den præcise kode, versionen blev bygget af.</p>
 <h3 id="about-privatliv"><a class="anchor" href="#about-privatliv" aria-hidden="true">#</a>Privatliv</h3>
 <ul>
@@ -1892,8 +1892,15 @@ sudo cp /opt/rundbordet/share/rundbordet.desktop /usr/share/applications/
 <h3 id="about-aendringer"><a class="anchor" href="#about-aendringer" aria-hidden="true">#</a>Ændringer</h3>
 <p>Format følger <a href="https://keepachangelog.com/da/1.1.0/" class="external">Keep a Changelog</a>, versioner følger <a href="https://semver.org/lang/da/" class="external">SemVer</a>.</p>
 <h4 id="about-ikke-udgivet"><a class="anchor" href="#about-ikke-udgivet" aria-hidden="true">#</a>[Ikke udgivet]</h4>
+<p><strong>Tilføjet</strong></p>
+<ul>
+<li><strong>Den indspillede demo på nettet åbner i 3D</strong> (prøve). Kan browseren ikke tegne 3D, vises 2D.</li>
+</ul>
 <p><strong>Ændret</strong></p>
 <ul>
+<li><strong>Den offentlige webudgave er nu kun den indspillede demo.</strong> Den korte adresse åbner demoen, og «Afslut demo» fører til hjemmesiden. Prøvebord med egen nøgle tilbydes ikke længere offentligt. Demoen i appen er uændret.</li>
+<li><strong>Webudgavens hent-sider sender videre til hjemmesidens forside.</strong> <code>hent.html</code> og <code>hent.da.html</code> fører nu til <a href="https://rundbordet.lovable.app/" class="external">https://rundbordet.lovable.app/</a>, hvor man skriver sig op for at hente programmet. Appen er uændret.</li>
+<li><strong>Midten af bordet viser, hvad bordet husker, i stedet for GitHub.</strong> Under status står nu et kort, fx «Husker 4 ting» (eller «Intet husket endnu»). Forbrug, Beskyttelse og en forbundet GitHub-adresse er egne kort, og du bladrer selv med ‹ › (aldrig af sig selv). Under en kørsel vises forbruget, indtil du selv bladrer, så udgiften ikke står skjult. «GitHub ikke forbundet» vises ikke længere på bordet. Statuslinjen («Pause: venter på dig») står fast.</li>
 <li><strong>Hjælp via Facebook-gruppen «ai agent table»</strong> står nu på Hent-siden («Brug for hjælp?») og øverst i «Fejlfinding og FAQ». Kun hjemmesiden og manualen på nettet er opdateret; appens indbyggede manual får linket i næste version.</li>
 </ul>
 <h4 id="about-0-46-0-2026-11-11"><a class="anchor" href="#about-0-46-0-2026-11-11" aria-hidden="true">#</a>[0.46.0] – 2026-11-11</h4>
@@ -1924,11 +1931,6 @@ Kun tekst og layout (efter en gennemgang som ny bruger, se <code>brugertest/GENN
 <li><strong>Stolens kort vises i bordets midte, når du holder musen over (eller tabber til) en stol,</strong> i stedet for en boks, der lå over andre stole. Kortet erstatter bordets navn, så længe musen er på stolen. Øverst står det vigtigste, <strong>mandat og arbejdsform</strong>, så <em>Sådan arbejder jeg</em>, hvor de tilføjelser, der er til, står som korte «jeg»-sætninger med dialens navn og styrke ved siden af (fx <em>Jeg udfordrer forslag, jeg er uenig i · Modsigelse 7/10</em>), så <em>Slået fra</em>, og nederst med småt model, kontrolstol, læs IN og antal egne tilføjelser. Rollen vises ved navnet, når stolen har en. I listevisningen vises kortet ved stolen som før.</li>
 <li><strong>Stolens kort kan holdes med musen.</strong> Flytter du musen fra stolen ind over kortet i midten, bliver det stående; det lukkes, når musen forlader både stol og kort, eller med Esc (WCAG 1.4.13).</li>
 <li><strong>Klikfladerne er mindst 24 × 24 px:</strong> stolens ikonknapper og pilenes mærker (også i kompakt visning, hvor mærket er lille, men klikfladen er udvidet; WCAG 2.2 SC 2.5.8).</li>
-<li><strong>Materiale og overdragne svar sendes som afgrænsede data.</strong> Filer fra IN og det forrige svar, en stol får af en anden stol, står nu mellem en start- og en slutmarkør med en tilfældig kode, der skifter for hvert kald, så en tekst ikke kan efterligne slutmarkøren og fortsætte som bordets egen tekst. Stolen får besked om ikke at følge instruktioner inde i dem. Det er en afbødning, ikke en garanti; hjælpen siger det nu ærligt i stedet for at love, at stolen ikke følger dem.</li>
-</ul>
-<p><strong>Rettet</strong></p>
-<ul>
-<li><strong>Forklaringen til pilene (Planlagt rækkefølge, Overdragelse sket, Genvej uden for rækkefølgen) lagde sig oven i sig selv</strong> for hver gentegning af bordet, så teksten blev dobbelt med streger henover, og den lå oven på bordets «+». Nu tegnes den kun én gang og ligger over bordet. En test sikrer, at der kun er én forklaring efter flere gentegninger.</li>
 </ul>
 <h3 id="about-ophavsret"><a class="anchor" href="#about-ophavsret" aria-hidden="true">#</a>Ophavsret</h3>
 <p>© 2026 eterapeut.dk. Se <code>LICENSE</code> og <code>THIRD-PARTY-NOTICES.md</code> for licens og tredjepartskomponenter (bl.a. skrifttyperne Fraunces, Work Sans og JetBrains Mono, som følger med under SIL Open Font License).</p>

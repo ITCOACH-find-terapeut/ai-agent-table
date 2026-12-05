@@ -19,6 +19,7 @@
     document.getElementById("ioOutNote").textContent = v.out.latest ? t("ioOutLatest", { name: v.out.latest.name }) : t("ioOutNone");
     document.getElementById("ioOutTile").setAttribute("data-state", v.out.count ? "has" : "empty");
     renderPlaque();
+    updateTable3d(); // arkene i 3D-bordets bakker følger mapperne
   }
 
   function ioSizeText(bytes) {

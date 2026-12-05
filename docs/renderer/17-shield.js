@@ -4,6 +4,8 @@
   var shieldQueue = Promise.resolve(); // afsendelser gennem beskyttelsen køres ét ad gangen (kortlægningen deles)
   var shieldShowRaw = false; // vis svar som modellen så dem (kun denne session)
   var shieldReviewResolve = null;
+  var shieldReviewSeatId = null; // stolen, hvis afsendelse venter på dit valg
+  var shieldReviewHalted = null; // sandt, når afsendelsen bag det åbne spørgsmål er stoppet
 
   function shieldOf(board) {
     return (board && board.shield) || { enabled: false, terms: [], allow: [], mapping: {} };
@@ -76,7 +78,12 @@
     return out;
   }
 
-  function askShieldReview(cands) {
+  // Stop gælder også en afsendelse, der venter på dit svar her: spørgsmålet lukkes, og intet sendes.
+  function cancelHaltedShieldReview() {
+    if (shieldReviewResolve && shieldReviewHalted && shieldReviewHalted()) shieldReviewResolve("cancel");
+  }
+
+  function askShieldReview(cands, seat, halted) {
     var list = document.getElementById("shieldReviewList");
     list.innerHTML = cands
       .map(function (c, i) {
@@ -90,9 +97,12 @@
     var statusEl = document.getElementById("runStatus");
     var statusBefore = statusEl.textContent;
     updateRunUI(t("shieldReviewWaiting"));
-    return new Promise(function (resolve) {
+    shieldReviewSeatId = seat && seat.id ? seat.id : null;
+    var answered = new Promise(function (resolve) {
+      shieldReviewHalted = halted || null;
       shieldReviewResolve = function (action) {
         shieldReviewResolve = null;
+        shieldReviewHalted = null;
         statusEl.textContent = statusBefore;
         var hide = [];
         var allow = [];
@@ -100,12 +110,17 @@
           (input.checked ? allow : hide).push(cands[Number(input.getAttribute("data-i"))]);
         });
         document.getElementById("shieldReviewPanel").hidden = true;
+        shieldReviewSeatId = null;
+        updateTable3d();
         resolve({ action: action, hide: hide, allow: allow });
       };
     });
+    updateTable3d(); // 3D-bordet står stille, mens valget ligger hos dig
+    return answered;
   }
 
-  function shieldGate(seat, history, systemPrompt) {
+  // halted (valgfri): sandt, når den kørsel, afsendelsen hører til, er stoppet. Så svarer porten { cancelled: true }.
+  function shieldGate(seat, history, systemPrompt, halted) {
     if (!shieldOn()) {
       var texts = [systemPrompt].concat(
         history.map(function (m) {
@@ -121,13 +136,15 @@
       });
     }
     var run = shieldQueue.then(function () {
-      return shieldGateInner(seat, history, systemPrompt);
+      return shieldGateInner(seat, history, systemPrompt, halted);
     });
     shieldQueue = run.catch(function () {});
     return run;
   }
 
-  function shieldGateInner(seat, history, systemPrompt) {
+  function shieldGateInner(seat, history, systemPrompt, halted) {
+    var stopped = { ok: false, cancelled: true };
+    if (halted && halted()) return Promise.resolve(stopped); // stoppet, mens afsendelsen stod i kø: der spørges ikke
     var S = window.RundbordShield;
     var sh = shieldOf(currentBoard());
     var state = S.newState(sh);
@@ -137,8 +154,9 @@
       })
     );
     var cands = collectShieldCandidates(texts, state);
-    var decide = cands.length ? askShieldReview(cands) : Promise.resolve({ action: "send", hide: [], allow: [] });
+    var decide = cands.length ? askShieldReview(cands, seat, halted) : Promise.resolve({ action: "send", hide: [], allow: [] });
     return decide.then(function (d) {
+      if (halted && halted()) return stopped; // ubesvarede valg gemmes ikke
       if (d.action !== "send") return { ok: false, errorKind: "shield", message: t("shieldCancelled") };
       var patch = {};
       var shNow = sh;
