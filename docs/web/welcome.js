@@ -1,5 +1,5 @@
 // FORSØG: velkomst for webudgaven. Første gang (tomt bord) tilbydes: en indspillet demo, et prøvebord med én gratis nøgle,
-// eller at starte tomt. I demoen vises et tydeligt bånd om, at svarene er indspillet. Her ligger også vejen til skrivebordsversionen.
+// eller at starte tomt. På en offentlig adresse findes kun demoen. I demoen vises et tydeligt bånd om, at svarene er indspillet. Her ligger også vejen til skrivebordsversionen.
 (function () {
   "use strict";
   var params = new URLSearchParams(location.search);
@@ -7,6 +7,15 @@
   // Demoen i selve appen (eget vindue): sproget følger appen, der er ingen vej til downloads, og «Afslut demo» lukker vinduet.
   var EMBEDDED = DEMO && params.get("embedded") === "1";
   var FLAG = "rundbordet-web-welcomed";
+  // Den offentlige webudgave er kun den indspillede demo. Prøvebord og tomt bord (egen nøgle gemt i browseren) findes kun på egen
+  // computer, til udvikling og prøver. «Afslut demo» fører derfor offentligt til hjemmesiden, hvor man skriver sig op.
+  var LOCAL = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+  var SITE = "https://rundbordet.lovable.app/";
+  if (!DEMO && !LOCAL) {
+    params.set("demo", "1");
+    location.replace(location.pathname + "?" + params.toString());
+    return;
+  }
 
   var T = {
     da: {
@@ -214,7 +223,7 @@
   }
 
   function showBanner(t, lang) {
-    var end = el("a", { href: location.pathname, text: t.bannerEnd });
+    var end = el("a", { href: LOCAL ? location.pathname : SITE, text: t.bannerEnd });
     if (EMBEDDED) {
       end = el("button", { type: "button", class: "rw-btn", text: t.bannerEnd });
       end.addEventListener("click", function () {
